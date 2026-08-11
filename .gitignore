@@ -1,24 +1,33 @@
-# Segredos — NUNCA commitar
-app/android/key.properties
-*.jks
-*.keystore
+# Credenciais e sessões — NUNCA versionar
+*.env
+.env*
+credentials*.json
+*token*.json
+*api*key*.json
+cookies/
+*.cookies
+cookies.txt
+*-profile/
 
-# Flutter / Dart
-app/.dart_tool/
-app/.flutter-plugins
-app/.flutter-plugins-dependencies
-app/build/
-app/.gradle/
-app/android/.gradle/
-app/android/app/debug/
-app/android/app/profile/
-app/android/app/release/
-app/android/local.properties
-app/ios/
-**/Flutter/ephemeral/
+# Dados pessoais
+*.db
+*.sqlite*
+config.json
+logs/
+
+# Python / Node / Flutter / Android
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+.next/
 .idea/
-*.iml
+.gradle/
+build/
 
-# OS
+# Sistema
+desktop.ini
 Thumbs.db
 .DS_Store

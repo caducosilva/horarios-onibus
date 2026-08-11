@@ -1,109 +1,87 @@
-# 🚌 Ônibus Mogi
+# mogi-onibus
 
-**App Android não oficial com os horários de ônibus de Mogi das Cruzes (SP).**
-
-Consulte as **83 linhas** da cidade de forma rápida, **offline** e sem anúncios.
-O app mostra o **próximo ônibus** com base no horário e no dia da semana, e os
-horários são atualizados pela internet **sem precisar reinstalar**.
-
-> Dados extraídos do portal da **Secretaria de Mobilidade e Trânsito** de Mogi das Cruzes.
-
-<!-- Sugestão: adicionar aqui prints da tela inicial e dos horários de uma linha. -->
+Aplicativo mobile e utilitário de consulta de horários e itinerários dos ônibus municipais de Mogi das Cruzes.
 
 ---
 
-## ✨ O que o app faz
+## O problema
 
-- **83 linhas** com horários de **Dia Útil**, **Sábado** e **Domingo/Feriado**,
-  nos dois sentidos (Ida / Volta).
-- **Busca** por número da linha, nome ou bairro.
-- **Destaque do próximo ônibus** conforme o horário atual.
-- **100% offline** depois da primeira abertura.
-- **Apoie com Pix** (opcional): QR Code e chave gerados no próprio aparelho.
-
-## 📥 Como baixar e instalar (passo a passo)
-
-1. Abra a página de **[Releases](../../releases/latest)** no celular.
-2. Baixe o arquivo **`.apk`**.
-3. Toque no arquivo e, se pedir, permita **"instalar de fontes desconhecidas"**.
-4. Pronto! É compatível com **Android 5.0 ou superior**.
-
-## 🔄 Atualizações (o que faz esse app ser especial)
-
-Existem **dois tipos de atualização, independentes**:
-
-| O quê | Como chega até você | Precisa reinstalar? |
-|------|---------------------|---------------------|
-| **Horários** | O app baixa o `schedules.json` novo do GitHub e avisa | ❌ Não |
-| **App** | Quando sai um APK novo nos *Releases*, o app avisa (1x/dia até atualizar) | ✅ Sim |
-
-Ou seja: quando a prefeitura muda um horário, você recebe a atualização **na
-próxima vez que abrir o app**, sem baixar nada manualmente.
-
-## 🔒 Privacidade
-
-Não coleta dados pessoais. A única conexão com a internet é para buscar horários
-novos e verificar se há uma versão nova do app.
-
-## ⚖️ Aviso
-
-Projeto pessoal e **não oficial**, sem afiliação com a Prefeitura ou com as
-empresas operadoras. Confira sempre a
-[fonte oficial](https://mobilidadeservicos.mogidascruzes.sp.gov.br/site/transportes).
+1. **O que é:** O **mogi-onibus** é uma aplicação focada no transporte público municipal de Mogi das Cruzes.
+2. **Qual necessidade ataca:** Facilita a consulta dos horários das linhas de ônibus da cidade sem depender do site oficial.
+3. **Por que existe:** Consultar horários em tabelas PDF da prefeitura é demorado e pouco prático no celular.
+4. **Qual o objetivo:** Disponibilizar a tabela de horários atualizada com busca rápida por linha e bairro.
 
 ---
 
-## 🛠️ Para desenvolvedores
+## Recursos
 
-App **Flutter** com uma arquitetura de **atualização OTA em duas camadas** (dados
-e binário), servindo os horários direto do repositório.
+- ✅ **Busca Rápida por Linha:** Localize os horários digitando o número ou nome da linha.
+- ✅ **Tabelas Offline:** Funciona mesmo sem conexão com a internet após o primeiro acesso.
+- ✅ **Itinerário Completo:** Exibe os principais pontos de passagem do trajeto.
 
-**Stack:** Flutter · Dart · `http` · `shared_preferences` · GitHub Releases API.
+---
 
-**Como funciona a atualização de horários:** o app compara o campo `data_versao`
-do `assets/schedules.json` local com o do repositório (via `raw.githubusercontent`).
-Se o remoto for mais novo, oferece aplicar. O binário é verificado pela API de
-*releases* do GitHub (aviso no máximo 1x/dia até atualizar).
+## Instalação
 
-**Atualizar os horários (rotina semanal, sem gerar APK):**
+### Pré-requisitos
+- Android Studio ou Flutter SDK
+
+### Compilação
 ```bash
-python tools/scrape.py                       # regenera app/assets/schedules.json
-git add app/assets/schedules.json
-git commit -m "horarios: atualização semanal" && git push
+git clone https://github.com/caducosilva/mogi-onibus.git
+cd mogi-onibus
 ```
 
-**Build do app (quando o código muda):**
+---
+
+## Como usar
+
+Abra a aplicação e digite o número da linha desejada (ex: `E103`).
+
+---
+
+## Configuração
+
+| Pasta | Função |
+|---|---|
+| `app` | Código fonte da aplicação principal |
+| `tools` | Scripts de extração dos horários oficiais |
+
+---
+
+## Detalhes técnicos relevantes
+
+- **Arquitetura:** Dados estruturados em JSON para consulta offline instantânea.
+
+---
+
+## Testes
+
+Executar suíte de testes:
 ```bash
-cd app
-flutter pub get
-flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
+cd app && ./gradlew test
 ```
 
-**Estrutura:**
+---
+
+## Problemas comuns
+
+| Mensagem de erro | Causa provável | Solução |
+|---|---|---|
+| `Tabela desatualizada` | Alteração de horário recente pela prefeitura | Execute o script de atualização em `tools` para sincronizar os dados |
+
+---
+
+## Apoie o projeto
+
+Se este projeto te ajudou, considere fazer uma doação via PIX:
+
 ```
-mogi-onibus/
-├── app/                       # projeto Flutter
-│   ├── assets/schedules.json  # horários (fonte da verdade do app)
-│   └── lib/                   # UI, repositório, update service, doação Pix
-├── tools/scrape.py            # raspador do site da prefeitura
-└── README.md
+f74458dc-2a36-49bd-9250-1cef4365ebb8
 ```
 
-## 📄 Licença
+---
 
-MIT © 2026 Carlos Eduardo (@caducosilva)
+## Licença
 
-## Autor
-
-**CADUCOSILVA** — [Carlos Eduardo (@caducosilva)](https://github.com/caducosilva)  
-Contato: abobicarlo@gmail.com
-
-Doações via PIX (chave aleatória): `f74458dc-2a36-49bd-9250-1cef4365ebb8`
-
-## Contato
-
-Autor: Carlos Eduardo
-
-- LinkedIn: https://www.linkedin.com/in/carlos-da-silva20ba5740a
-- Instagram: https://www.instagram.com/caducosilva
-- GitHub: https://github.com/caducosilva
+[MIT](LICENSE) — Carlos Eduardo
