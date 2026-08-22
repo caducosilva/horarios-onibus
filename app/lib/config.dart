@@ -1,13 +1,14 @@
-/// Configurações de repositório usadas para atualização OTA.
+/// Configurações de repositório usadas para atualização OTA e releases de Horários Ônibus.
 class AppConfig {
+  static const String appName = 'Horários Ônibus';
   static const String githubOwner = 'caducosilva';
-  static const String githubRepo = 'mogi-onibus';
+  static const String githubRepo = 'horarios-onibus';
 
-  /// JSON de horários servido direto do repositório (atualizado semanalmente).
+  /// JSON de horários servido direto do repositório (atualizado automaticamente).
   static const String schedulesRawUrl =
       'https://raw.githubusercontent.com/$githubOwner/$githubRepo/main/app/assets/schedules.json';
 
-  /// API de releases — usada para avisar sobre nova versão do APK.
+  /// API de releases — usada para avisar sobre nova versão do APK e auto-update.
   static const String latestReleaseApi =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
 
@@ -18,5 +19,5 @@ class AppConfig {
       'https://github.com/$githubOwner/$githubRepo';
 
   static const String fonteOficial =
-      'https://mobilidadeservicos.mogidascruzes.sp.gov.br/site/transportes';
+      'https://abobiferramentas.com';
 }

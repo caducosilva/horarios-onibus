@@ -1,87 +1,35 @@
-# mogi-onibus
+# Horários Ônibus (SP & CE)
 
-Aplicativo mobile e utilitário de consulta de horários e itinerários dos ônibus municipais de Mogi das Cruzes.
-
----
-
-## O problema
-
-1. **O que é:** O **mogi-onibus** é uma aplicação focada no transporte público municipal de Mogi das Cruzes.
-2. **Qual necessidade ataca:** Facilita a consulta dos horários das linhas de ônibus da cidade sem depender do site oficial.
-3. **Por que existe:** Consultar horários em tabelas PDF da prefeitura é demorado e pouco prático no celular.
-4. **Qual o objetivo:** Disponibilizar a tabela de horários atualizada com busca rápida por linha e bairro.
+Aplicativo mobile multiplataforma (Flutter / Android) para consulta rápida e offline de horários, itinerários e linhas de ônibus municipais e metropolitanos de São Paulo, Mogi das Cruzes, Fortaleza e cidades do Ceará (Caucaia, Juazeiro do Norte, Sobral e Maracanaú).
 
 ---
 
 ## Recursos
 
-- ✅ **Busca Rápida por Linha:** Localize os horários digitando o número ou nome da linha.
-- ✅ **Tabelas Offline:** Funciona mesmo sem conexão com a internet após o primeiro acesso.
-- ✅ **Itinerário Completo:** Exibe os principais pontos de passagem do trajeto.
+- **Suporte Multi-Cidades:** Alternância rápida entre São Paulo (SPTrans), Mogi das Cruzes (SIM Mogi), Fortaleza (Etufor / Sindiônibus), Caucaia (Bora de Graça), Juazeiro do Norte (Cariri), Sobral (TranSol) e Maracanaú.
+- **100% Offline:** Os horários e trajetos ficam salvos localmente no dispositivo para consulta mesmo sem sinal de internet no ponto.
+- **Auto-Update e Notificação de Novas Versões:** O aplicativo verifica automaticamente novas versões no GitHub e permite atualização direta.
+- **Atualização OTA de Horários:** Sincronização automática dos dados de horários via GitHub API sem necessidade de reinstalar o aplicativo.
+- **Busca Instantânea:** Filtro por número de linha, nome, terminal, bairro ou sentido de ida e volta.
 
 ---
 
-## Instalação
+## Instalação e Download
 
-### Pré-requisitos
-- Android Studio ou Flutter SDK
-
-### Compilação
-```bash
-git clone https://github.com/caducosilva/mogi-onibus.git
-cd mogi-onibus
-```
+Baixe o APK oficial na aba [Releases](https://github.com/caducosilva/horarios-onibus/releases).
 
 ---
 
-## Como usar
+## Estrutura do Projeto
 
-Abra a aplicação e digite o número da linha desejada (ex: `E103`).
-
----
-
-## Configuração
-
-| Pasta | Função |
+| Pasta | Descrição |
 |---|---|
-| `app` | Código fonte da aplicação principal |
-| `tools` | Scripts de extração dos horários oficiais |
-
----
-
-## Detalhes técnicos relevantes
-
-- **Arquitetura:** Dados estruturados em JSON para consulta offline instantânea.
-
----
-
-## Testes
-
-Executar suíte de testes:
-```bash
-cd app && ./gradlew test
-```
-
----
-
-## Problemas comuns
-
-| Mensagem de erro | Causa provável | Solução |
-|---|---|---|
-| `Tabela desatualizada` | Alteração de horário recente pela prefeitura | Execute o script de atualização em `tools` para sincronizar os dados |
-
----
-
-## Apoie o projeto
-
-Se este projeto te ajudou, considere fazer uma doação via PIX:
-
-```
-f74458dc-2a36-49bd-9250-1cef4365ebb8
-```
+| `app/` | Código fonte do aplicativo em Flutter / Dart |
+| `app/assets/` | Base de dados offline em JSON (`schedules.json`) |
+| `tools/` | Scripts de automação e consolidação de dados |
 
 ---
 
 ## Licença
 
-[MIT](LICENSE) — Carlos Eduardo
+MIT License — Desenvolvido para utilidade pública e mobilidade urbana.

@@ -1,7 +1,7 @@
-name: mogionibus
-description: "Horários de ônibus de Mogi das Cruzes — não oficial."
+name: horarios_onibus
+description: "Horários de ônibus de São Paulo, Mogi das Cruzes, Fortaleza e cidades do Ceará."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: ^3.12.2
@@ -27,7 +27,7 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/icon.png"
-  adaptive_icon_background: "#1B5E20"
+  adaptive_icon_background: "#4F46E5"
   adaptive_icon_foreground: "assets/icon_foreground.png"
 
 flutter:
