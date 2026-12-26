@@ -1,325 +1,208 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'horario.dart';
 import 'models.dart';
+import 'tema.dart';
 
-const _dayOrder = ['util', 'sabado', 'domingo'];
-const _dayLabels = {
-  'util': 'Dia Útil',
-  'sabado': 'Sábado',
-  'domingo': 'Dom./Feriado',
-};
-
-class LineDetailPage extends StatefulWidget {
-  final BusLine line;
-  const LineDetailPage({super.key, required this.line});
+class TelaLinha extends StatefulWidget {
+  final BusLine linha;
+  final bool favorita;
+  final VoidCallback aoFavoritar;
+  const TelaLinha(
+      {super.key,
+      required this.linha,
+      required this.favorita,
+      required this.aoFavoritar});
 
   @override
-  State<LineDetailPage> createState() => _LineDetailPageState();
+  State<TelaLinha> createState() => _TelaLinhaState();
 }
 
-class _LineDetailPageState extends State<LineDetailPage> {
-  late final List<String> _days;
+class _TelaLinhaState extends State<TelaLinha> {
+  late bool _favorita = widget.favorita;
+  late String _dia;
+  String _sentido = 'ida';
+  Timer? _relogio;
 
   @override
   void initState() {
     super.initState();
-    _days =
-        _dayOrder.where((d) => widget.line.horarios.containsKey(d)).toList();
+    final dias = widget.linha.horarios.keys;
+    final hoje = tipoDoDia(diaDeOperacao(DateTime.now()));
+    _dia = dias.contains(hoje) ? hoje : dias.first;
+    _relogio = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
-  String _todayKey() {
-    final wd = DateTime.now().weekday; // 1=Seg ... 7=Dom
-    if (wd == 7) return 'domingo';
-    if (wd == 6) return 'sabado';
-    return 'util';
+  @override
+  void dispose() {
+    _relogio?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = widget.line;
-    final initial = _days.indexOf(_todayKey());
-    return DefaultTabController(
-      length: _days.length,
-      initialIndex: initial >= 0 ? initial : 0,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l.nome.isNotEmpty ? l.nome : 'Linha ${l.linha}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('Linha ${l.linha}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: Colors.white70)),
-            ],
-          ),
-          bottom: TabBar(
-            isScrollable: false,
-            tabs: [for (final d in _days) Tab(text: _dayLabels[d] ?? d)],
-          ),
-        ),
-        body: Column(
+    final l = widget.linha;
+    final agora = DateTime.now();
+    final hoje = tipoDoDia(diaDeOperacao(agora));
+    final horas = l.horarios[_dia]?[_sentido] ?? const <String>[];
+    final p = proximo(l, _sentido, agora);
+    final marcado = _dia == hoje && p?.falta != null ? p!.indice : -1;
+    final acabou = _dia == hoje && p?.falta == null;
+    final temVolta =
+        l.horarios.values.any((d) => (d['volta'] ?? const []).isNotEmpty);
+    final origem = l.origem(_sentido);
+    final via = marcado < 0 ? '' : l.via(_dia, _sentido, marcado);
+    final depois = marcado < 0
+        ? const <String>[]
+        : horas.skip(marcado + 1).take(3).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+              16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
           children: [
-            _InfoHeader(line: l),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  for (final d in _days)
-                    _DaySchedule(line: l, day: d, isToday: d == _todayKey()),
-                ],
+            Row(children: [
+              Transform.translate(
+                offset: const Offset(-12, 0),
+                child: IconButton(
+                  tooltip: 'Voltar',
+                  icon: const Icon(Icons.arrow_back_ios_new, color: Cor.texto),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
-            ),
+              const Spacer(),
+              IconButton(
+                tooltip: _favorita
+                    ? 'Tirar de Minhas linhas'
+                    : 'Guardar em Minhas linhas',
+                icon: Icon(_favorita ? Icons.star : Icons.star_border,
+                    color: _favorita ? Cor.destaque : Cor.apoio),
+                onPressed: () {
+                  widget.aoFavoritar();
+                  setState(() => _favorita = !_favorita);
+                },
+              ),
+            ]),
+            Text('Linha ${l.linha}',
+                style: Txt.legenda.copyWith(color: Cor.destaque)),
+            Text(l.nome, style: Txt.titulo),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              for (final d in nomesDosDias.keys)
+                if (l.horarios.containsKey(d))
+                  Opcao(
+                      texto: nomesDosDias[d]!,
+                      ativa: d == _dia,
+                      aoTocar: () => setState(() => _dia = d)),
+            ]),
+            const SizedBox(height: 8),
+            if (p != null)
+              Cartao(
+                raio: 20,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Próximo saindo de $origem', style: Txt.legenda),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      children: [
+                        Text(p.hora, style: Txt.numero),
+                        Text(p.quando,
+                            style: Txt.secao.copyWith(color: Cor.destaque)),
+                      ],
+                    ),
+                    if (via.isNotEmpty) Text('Via $via', style: Txt.legenda),
+                    if (depois.isNotEmpty)
+                      Text('Depois: ${depois.join(', ')}', style: Txt.legenda),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: Text('Saindo de $origem', style: Txt.secao)),
+              if (temVolta && !l.circular)
+                TextButton.icon(
+                  onPressed: () => setState(
+                      () => _sentido = _sentido == 'ida' ? 'volta' : 'ida'),
+                  icon: const Icon(Icons.swap_vert, size: 20),
+                  label: const Text('Inverter'),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Cor.destaque, textStyle: Txt.botao),
+                ),
+            ]),
+            const SizedBox(height: 10),
+            if (horas.isEmpty)
+              const Text('Não sai deste ponto neste dia.', style: Txt.corpo)
+            else
+              _grade(horas, acabou ? horas.length : marcado),
+            ..._legendas(horas),
           ],
         ),
       ),
     );
   }
-}
 
-class _InfoHeader extends StatelessWidget {
-  final BusLine line;
-  const _InfoHeader({required this.line});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: cs.surfaceContainerHighest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (line.pontoA.isNotEmpty || line.pontoB.isNotEmpty)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Text(line.pontoA,
-                      style: t.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(Icons.swap_horiz, size: 18, color: cs.primary),
-                ),
-                Expanded(
-                  child: Text(line.pontoB,
-                      textAlign: TextAlign.end,
-                      style: t.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-              ],
-            ),
-          if (line.empresa.isNotEmpty || line.obs.isNotEmpty)
-            const SizedBox(height: 6),
-          if (line.empresa.isNotEmpty)
-            Text(line.empresa,
-                style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          if (line.obs.isNotEmpty)
-            Text(line.obs,
-                style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        ],
-      ),
-    );
-  }
-}
-
-class _DaySchedule extends StatelessWidget {
-  final BusLine line;
-  final String day;
-  final bool isToday;
-  const _DaySchedule(
-      {required this.line, required this.day, required this.isToday});
-
-  @override
-  Widget build(BuildContext context) {
-    final dirs = line.horarios[day] ?? {};
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      children: [
-        _DirectionBlock(
-          icon: Icons.arrow_forward,
-          title: 'Ida',
-          subtitle: line.pontoA.isNotEmpty ? line.pontoA : 'Ponto A',
-          times: dirs['ida'] ?? const [],
-          highlightNext: isToday,
-        ),
-        const SizedBox(height: 24),
-        _DirectionBlock(
-          icon: Icons.arrow_back,
-          title: 'Volta',
-          subtitle: line.pontoB.isNotEmpty ? line.pontoB : 'Ponto B',
-          times: dirs['volta'] ?? const [],
-          highlightNext: isToday,
-        ),
-      ],
-    );
-  }
-}
-
-class _DirectionBlock extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final List<String> times;
-  final bool highlightNext;
-  const _DirectionBlock({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.times,
-    required this.highlightNext,
-  });
-
-  int _nextIndex() {
-    if (!highlightNext) return -1;
-    final now = TimeOfDay.now();
-    final nowMin = now.hour * 60 + now.minute;
-    for (var i = 0; i < times.length; i++) {
-      final m = _toMin(times[i]);
-      if (m >= nowMin) return i;
-    }
-    return -1;
-  }
-
-  int _toMin(String t) {
-    final p = t.split(':');
-    if (p.length < 2) return 0;
-    return (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    final next = _nextIndex();
-
-    String? eta;
-    if (next >= 0) {
-      final now = TimeOfDay.now();
-      final diff = _toMin(times[next]) - (now.hour * 60 + now.minute);
-      eta = diff <= 0
-          ? 'agora'
-          : (diff < 60 ? 'em $diff min' : 'em ${diff ~/ 60}h${diff % 60}min');
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 18, color: cs.primary),
-            const SizedBox(width: 6),
-            Text(title, style: t.titleMedium),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(subtitle,
-                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-        if (next >= 0) ...[
-          const SizedBox(height: 10),
+  Widget _grade(List<String> horas, int marcado) {
+    final escala = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(builder: (_, c) {
+      final colunas = (c.maxWidth / (80 * escala)).floor().clamp(2, 10);
+      final largura =
+          ((c.maxWidth - 8 * (colunas - 1)) / colunas).floorToDouble();
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var i = 0; i < horas.length; i++)
           Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            width: largura,
+            padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
-              color: cs.primaryContainer,
+              color: i == marcado ? Cor.destaque : Cor.superficie,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Row(
-              children: [
-                Icon(Icons.directions_bus, color: cs.onPrimaryContainer),
-                const SizedBox(width: 10),
-                Text('Próximo: ${times[next]}',
-                    style: t.titleMedium?.copyWith(
-                        color: cs.onPrimaryContainer,
-                        fontWeight: FontWeight.bold)),
-                const Spacer(),
-                Text(eta!,
-                    style: t.bodyMedium?.copyWith(color: cs.onPrimaryContainer)),
-              ],
+            child: Text.rich(
+              TextSpan(text: horas[i], children: [
+                if (_codigo(i).isNotEmpty)
+                  TextSpan(
+                      text: ' ${_codigo(i)}',
+                      style: Txt.legenda.copyWith(
+                          color: i == marcado ? Cor.sobre : Cor.apoio)),
+              ]),
+              textAlign: TextAlign.center,
+              style: Txt.botao.copyWith(
+                  color: i == marcado
+                      ? Cor.sobre
+                      : i < marcado
+                          ? Cor.passado
+                          : Cor.texto),
             ),
           ),
-        ],
-        const SizedBox(height: 12),
-        if (times.isEmpty)
-          Text('Sem horários neste dia.',
-              style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
-        else
-          LayoutBuilder(builder: (ctx, c) {
-            const spacing = 8.0;
-            const minChip = 64.0;
-            final cols = ((c.maxWidth + spacing) / (minChip + spacing))
-                .floor()
-                .clamp(3, 6);
-            final chipW =
-                (c.maxWidth - spacing * (cols - 1)) / cols;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (var i = 0; i < times.length; i++)
-                  SizedBox(
-                    width: chipW,
-                    child: _TimeChip(
-                      time: times[i],
-                      isNext: i == next,
-                      isPast: highlightNext && next >= 0 && i < next,
-                    ),
-                  ),
-              ],
-            );
-          }),
-      ],
-    );
+      ]);
+    });
   }
-}
 
-class _TimeChip extends StatelessWidget {
-  final String time;
-  final bool isNext;
-  final bool isPast;
-  const _TimeChip(
-      {required this.time, required this.isNext, required this.isPast});
+  String _codigo(int i) => widget.linha.via(_dia, _sentido, i).isEmpty
+      ? ''
+      : widget.linha.variantes[_dia]![_sentido]![i];
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    Color bg, fg;
-    if (isNext) {
-      bg = cs.primary;
-      fg = cs.onPrimary;
-    } else if (isPast) {
-      bg = cs.surfaceContainerHigh;
-      fg = cs.onSurfaceVariant.withValues(alpha: 0.45);
-    } else {
-      bg = cs.secondaryContainer;
-      fg = cs.onSecondaryContainer;
-    }
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        time,
-        style: TextStyle(
-          color: fg,
-          fontWeight: isNext ? FontWeight.bold : FontWeight.w500,
-          fontSize: 15,
-          fontFeatures: const [FontFeature.tabularFigures()],
-          decoration: isPast ? TextDecoration.lineThrough : null,
+  List<Widget> _legendas(List<String> horas) {
+    final usados = {
+      for (var i = 0; i < horas.length; i++)
+        if (_codigo(i).isNotEmpty) _codigo(i)
+    }.toList()
+      ..sort();
+    return [
+      if (usados.isNotEmpty) const SizedBox(height: 16),
+      for (final c in usados)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text('$c: via ${widget.linha.legenda[c]}', style: Txt.legenda),
         ),
-      ),
-    );
+    ];
   }
 }

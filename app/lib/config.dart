@@ -19,5 +19,8 @@ class AppConfig {
       'https://github.com/$githubOwner/$githubRepo';
 
   static const String fonteOficial =
-      'https://abobiferramentas.com';
+      'https://mobilidadeservicos.mogidascruzes.sp.gov.br/site/transportes';
+
+  /// Horários de São Carlos: portal oficial da concessionária SOU.
+  static const String saoCarlosUrl = 'https://bus2.info/2you/#/41r5p';
 }

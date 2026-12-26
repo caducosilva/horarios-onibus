@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "br.com.abobicaduco.mogionibus"
+        applicationId = "br.com.abobicaduco.horariosonibus"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

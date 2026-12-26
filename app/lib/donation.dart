@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'pix.dart';
+import 'tema.dart';
 
 /// Abre a folha de doação Pix (QR + chave + copia e cola), tudo gerado local.
 Future<void> showDonationSheet(BuildContext context) {
@@ -37,8 +38,8 @@ class _DonationSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Apoie o Ônibus Mogi 💚',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              'Apoie o aplicativo',
+              style: Txt.secao,
             ),
             const SizedBox(height: 8),
             const Text(
@@ -52,7 +53,6 @@ class _DonationSheet extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black12),
               ),
               child: QrImageView(
                 data: code,
@@ -64,7 +64,7 @@ class _DonationSheet extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'Aponte a câmera do seu banco para o QR',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: Cor.apoio),
             ),
             const SizedBox(height: 16),
             InkWell(
@@ -74,9 +74,8 @@ class _DonationSheet extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: Cor.elevado,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.black12),
                 ),
                 child: Row(
                   children: [
@@ -86,7 +85,7 @@ class _DonationSheet extends StatelessWidget {
                         children: [
                           Text('Chave Pix (aleatória)',
                               style: TextStyle(
-                                  fontSize: 12, color: Colors.black54)),
+                                  fontSize: 12, color: Cor.apoio)),
                           SizedBox(height: 2),
                           Text(Pix.chave,
                               style: TextStyle(
@@ -94,7 +93,7 @@ class _DonationSheet extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.copy, size: 20, color: Color(0xFF1B5E20)),
+                    const Icon(Icons.copy, size: 20, color: Cor.destaque),
                   ],
                 ),
               ),

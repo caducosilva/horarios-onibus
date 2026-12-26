@@ -34,12 +34,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze and test
+        run: flutter analyze --no-fatal-infos && flutter test
+
       - name: Build APK
         run: flutter build apk --release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mogi-onibus-test-apk
+          name: horarios-onibus-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7

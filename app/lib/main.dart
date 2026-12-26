@@ -1,479 +1,337 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
 import 'donation.dart';
-import 'models.dart';
-import 'schedule_repository.dart';
-import 'update_service.dart';
+import 'horario.dart';
 import 'line_detail.dart';
+import 'models.dart';
+import 'sao_carlos.dart';
+import 'schedule_repository.dart';
+import 'tema.dart';
+import 'update_service.dart';
 
 void main() => runApp(const HorariosOnibusApp());
 
+const mogi = 'Mogi das Cruzes';
+const saoCarlos = 'São Carlos';
+
 class HorariosOnibusApp extends StatelessWidget {
-  const HorariosOnibusApp({super.key});
+  /// Dados prontos, usados nos testes.
+  final SchedulesData? dados;
+  const HorariosOnibusApp({super.key, this.dados});
 
   @override
-  Widget build(BuildContext context) {
-    const seed = Color(0xFF4F46E5); // Indigo moderno
-    return MaterialApp(
-      title: AppConfig.appName,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: seed, brightness: Brightness.dark),
-        useMaterial3: true,
-      ),
-      home: const HomePage(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: AppConfig.appName,
+        debugShowCheckedModeBanner: false,
+        theme: tema(),
+        home: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Cor.fundo),
+          child: Inicio(dados: dados),
+        ),
+      );
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class Inicio extends StatefulWidget {
+  final SchedulesData? dados;
+  const Inicio({super.key, this.dados});
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<Inicio> createState() => _InicioState();
 }
 
-enum SyncStatus { idle, checking, upToDate, available, offline }
-
-class _HomePageState extends State<HomePage> {
+class _InicioState extends State<Inicio> with WidgetsBindingObserver {
   final _repo = ScheduleRepository();
-  final _updates = UpdateService();
-  SchedulesData? _data;
-  String _query = '';
-  String _selectedCity = 'Todas';
-  bool _loading = true;
-
-  SyncStatus _status = SyncStatus.idle;
-  RemoteCheck? _remote;
-  String? _lastChecked;
+  final _busca = TextEditingController();
+  SchedulesData? _dados;
+  Set<String> _favoritas = {};
+  String _cidade = mogi;
+  ReleaseInfo? _versaoNova;
+  Timer? _relogio;
 
   @override
   void initState() {
     super.initState();
-    _init();
+    WidgetsBinding.instance.addObserver(this);
+    _relogio = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+    _abrir();
   }
 
-  Future<void> _init() async {
-    final data = await _repo.loadLocal();
-    final last = await _repo.lastCheckedAt();
-    setState(() {
-      _data = data;
-      _lastChecked = last;
-      _loading = false;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkScheduleUpdate(showPopup: true);
-      _checkAppUpdate();
-    });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _relogio?.cancel();
+    _busca.dispose();
+    super.dispose();
   }
 
-  Future<void> _checkScheduleUpdate({bool showPopup = false}) async {
-    setState(() => _status = SyncStatus.checking);
-    final remote = await _repo.checkRemote();
-    if (!mounted) return;
-    final last = await _repo.lastCheckedAt();
-    setState(() {
-      _remote = remote;
-      _lastChecked = last;
-      if (remote == null) {
-        _status = SyncStatus.offline;
-      } else {
-        _status =
-            remote.isNewer ? SyncStatus.available : SyncStatus.upToDate;
-      }
-    });
-    if (remote != null && remote.isNewer && showPopup) {
-      await _promptApplySchedule();
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
+
+  Future<void> _abrir() async {
+    if (widget.dados != null) {
+      _dados = widget.dados;
+      return;
     }
-  }
-
-  Future<void> _promptApplySchedule() async {
-    final remote = _remote;
-    if (remote == null) return;
-    final accept = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.update),
-        title: const Text('Novos horários disponíveis'),
-        content: Text(
-            'Há uma atualização de horários (${_friendlyDate(remote.remoteVersion)}).\n'
-            'Deseja atualizar agora? É rápido e funciona 100% offline depois.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Depois')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Atualizar')),
-        ],
-      ),
-    );
-    if (accept == true) {
-      await _repo.applyPending(remote.data);
-      if (!mounted) return;
-      setState(() {
-        _data = remote.data;
-        _status = SyncStatus.upToDate;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Horários atualizados com sucesso!')),
-      );
-    }
-  }
-
-  Future<void> _checkAppUpdate() async {
-    final rel = await _updates.checkAppUpdate();
-    if (rel == null || !mounted) return;
-    if (await _updates.alreadyPromptedToday(rel.tag)) return;
-    await _updates.markPromptedToday(rel.tag);
+    final dados = await _repo.loadLocal();
+    final favoritas = await _repo.favoritas();
+    final cidade = await _repo.cidade();
     if (!mounted) return;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.system_update),
-        title: Text('Nova versão do app disponível (${rel.tag})'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(rel.body.isNotEmpty
-                  ? rel.body
-                  : 'Uma nova versão com melhorias e novas cidades está disponível no GitHub.'),
-              const SizedBox(height: 12),
-              const Text(
-                'Deseja baixar e instalar a nova versão agora?',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
+    setState(() {
+      _dados = dados;
+      _favoritas = favoritas;
+      _cidade = cidade == saoCarlos ? saoCarlos : mogi;
+    });
+    // Horário novo entra sozinho, sem perguntar.
+    final remoto = await _repo.checkRemote();
+    if (remoto != null && remoto.isNewer && remoto.data.linhas.isNotEmpty) {
+      await _repo.applyPending(remoto.data);
+      if (mounted) setState(() => _dados = remoto.data);
+    }
+    final versao = await UpdateService().checkAppUpdate();
+    if (mounted && versao != null) setState(() => _versaoNova = versao);
+  }
+
+  void _trocarCidade(String c) {
+    FocusScope.of(context).unfocus();
+    setState(() => _cidade = c);
+    _repo.salvarCidade(c);
+  }
+
+  void _favoritar(BusLine l) {
+    setState(() {
+      if (!_favoritas.remove(l.chave)) _favoritas.add(l.chave);
+    });
+    _repo.salvarFavoritas(_favoritas);
+  }
+
+  Future<void> _abrirLinha(BusLine l) async {
+    FocusScope.of(context).unfocus();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => TelaLinha(
+          linha: l,
+          favorita: _favoritas.contains(l.chave),
+          aoFavoritar: () => _favoritar(l),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Depois')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Baixar e Atualizar')),
-        ],
       ),
     );
-    if (go == true) {
-      final url = rel.apkUrl ?? rel.htmlUrl;
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final lines =
-        _data?.linhas.where((l) => l.matches(_query, _selectedCity)).toList() ?? [];
-
-    final cities = _data?.cidades ?? ['Todas', 'Mogi das Cruzes', 'São Paulo', 'Fortaleza', 'Caucaia', 'Juazeiro do Norte', 'Sobral'];
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConfig.appName),
-        actions: [
-          IconButton(
-            tooltip: 'Apoiar com Pix',
-            icon: const Icon(Icons.favorite_outline),
-            color: const Color(0xFFD81B60),
-            onPressed: () => showDonationSheet(context),
-          ),
-          IconButton(
-            tooltip: 'Sobre',
-            icon: const Icon(Icons.info_outline),
-            onPressed: _showAbout,
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Search Input
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Buscar linha, bairro ou número...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                    onChanged: (v) => setState(() => _query = v),
-                  ),
-                ),
-
-                // City Selector Chips Bar
-                SizedBox(
-                  height: 42,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: cities.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (ctx, i) {
-                      final c = cities[i];
-                      final isSelected = _selectedCity == c;
-                      return FilterChip(
-                        label: Text(c),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          setState(() => _selectedCity = c);
-                        },
-                      );
-                    },
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-
-                if (_data != null) _buildSyncCard(context, lines.length),
-
-                // Lines List
-                Expanded(
-                  child: lines.isEmpty
-                      ? Center(
-                          child: Text('Nenhuma linha encontrada para o filtro selecionado.',
-                              style: Theme.of(context).textTheme.bodyMedium),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                          itemCount: lines.length,
-                          itemBuilder: (ctx, i) => _LineCard(line: lines[i]),
-                        ),
-                ),
-              ],
-            ),
-    );
-  }
-
-  String _friendlyDate(String iso) {
-    final p = iso.split('T').first.split('-');
-    if (p.length != 3) return iso;
-    return '${p[2]}/${p[1]}/${p[0]}';
-  }
-
-  String _friendlyDateTime(String iso) {
-    try {
-      final d = DateTime.parse(iso).toLocal();
-      String two(int n) => n.toString().padLeft(2, '0');
-      return '${two(d.day)}/${two(d.month)} às ${two(d.hour)}:${two(d.minute)}';
-    } catch (_) {
-      return iso;
-    }
-  }
-
-  Widget _buildSyncCard(BuildContext context, int lineCount) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-
-    late IconData icon;
-    late Color tint;
-    late String statusText;
-    Widget? action;
-    switch (_status) {
-      case SyncStatus.checking:
-        icon = Icons.sync;
-        tint = cs.primary;
-        statusText = 'Verificando atualizações...';
-        break;
-      case SyncStatus.available:
-        icon = Icons.notifications_active;
-        tint = cs.tertiary;
-        statusText =
-            'Nova atualização disponível (${_friendlyDate(_remote!.remoteVersion)})';
-        action = FilledButton.tonal(
-          onPressed: _promptApplySchedule,
-          child: const Text('Atualizar'),
-        );
-        break;
-      case SyncStatus.upToDate:
-        icon = Icons.check_circle;
-        tint = Colors.green;
-        statusText = 'Você está com os horários mais recentes';
-        break;
-      case SyncStatus.offline:
-        icon = Icons.cloud_off;
-        tint = cs.error;
-        statusText = 'Sem internet — usando horários salvos';
-        action = TextButton(
-          onPressed: () => _checkScheduleUpdate(showPopup: true),
-          child: const Text('Tentar'),
-        );
-        break;
-      case SyncStatus.idle:
-        icon = Icons.event;
-        tint = cs.onSurfaceVariant;
-        statusText = '';
-        break;
-    }
-
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        child: Row(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.directions_bus, color: cs.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Horários atualizados em ${_friendlyDate(_data!.dataVersao)}',
-                    style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(icon, size: 14, color: tint),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          statusText.isNotEmpty
-                              ? statusText
-                              : '$lineCount linhas em $_selectedCity',
-                          style: t.bodySmall?.copyWith(color: tint),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_lastChecked != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        'Verificado no GitHub: ${_friendlyDateTime(_lastChecked!)}',
-                        style: t.labelSmall
-                            ?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            action ??
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 4, 0),
+              child: Row(children: [
+                const Expanded(child: Text('Ônibus', style: Txt.titulo)),
                 IconButton(
-                  tooltip: 'Verificar agora',
-                  icon: const Icon(Icons.refresh),
-                  onPressed: _status == SyncStatus.checking
-                      ? null
-                      : () => _checkScheduleUpdate(showPopup: true),
+                  tooltip: 'Apoiar com Pix',
+                  icon: const Icon(Icons.favorite_border, color: Cor.apoio),
+                  onPressed: () => showDonationSheet(context),
                 ),
+              ]),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                for (final c in const [mogi, saoCarlos]) ...[
+                  Opcao(
+                      texto: c,
+                      ativa: c == _cidade,
+                      aoTocar: () => _trocarCidade(c)),
+                  const SizedBox(width: 8),
+                ],
+              ]),
+            ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: _cidade == saoCarlos
+                  ? const SaoCarlos()
+                  : _dados == null
+                      ? const Center(
+                          child:
+                              CircularProgressIndicator(color: Cor.destaque))
+                      : _lista(),
+            ),
           ],
         ),
       ),
     );
   }
 
-  void _showAbout() {
-    showAboutDialog(
-      context: context,
-      applicationName: AppConfig.appName,
-      applicationVersion: 'Horários: ${_data?.dataVersao ?? '—'}',
-      children: [
-        const SizedBox(height: 8),
-        const Text(
-            'Aplicativo aberto com horários de ônibus de São Paulo, Mogi das Cruzes, Fortaleza e cidades do Ceará. '
-            'Dados públicos para facilitar a mobilidade urbana da população.'),
-        const SizedBox(height: 12),
-        TextButton.icon(
-          icon: const Icon(Icons.code),
-          label: const Text('Código e Releases no GitHub'),
-          onPressed: () => launchUrl(Uri.parse(AppConfig.sourceUrl),
-              mode: LaunchMode.externalApplication),
+  Widget _lista() {
+    final agora = DateTime.now();
+    final busca = _busca.text.trim();
+    final achadas = _dados!.linhas
+        .where((l) => l.cidade == mogi && l.combina(busca))
+        .toList();
+    final minhas = busca.isEmpty
+        ? achadas.where((l) => _favoritas.contains(l.chave)).toList()
+        : const <BusLine>[];
+    final itens = <Widget>[
+      TextField(
+        controller: _busca,
+        style: Txt.corpo,
+        cursorColor: Cor.destaque,
+        textInputAction: TextInputAction.search,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          hintText: 'Linha ou bairro',
+          hintStyle: Txt.corpo.copyWith(color: Cor.apoio),
+          filled: true,
+          fillColor: Cor.superficie,
+          prefixIcon: const Icon(Icons.search, color: Cor.apoio),
+          suffixIcon: busca.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Limpar busca',
+                  icon: const Icon(Icons.close, color: Cor.apoio),
+                  onPressed: () => setState(_busca.clear)),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(25),
+              borderSide: BorderSide.none),
         ),
-      ],
+      ),
+      if (_versaoNova != null) _avisoVersao(_versaoNova!),
+      if (minhas.isNotEmpty) ...[
+        const _Secao('Minhas linhas'),
+        for (final l in minhas) _cartao(l, agora),
+        const _Secao('Todas as linhas'),
+      ] else
+        const SizedBox(height: 14),
+    ];
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: itens.length + achadas.length + 1,
+      itemBuilder: (_, i) {
+        if (i < itens.length) return itens[i];
+        final k = i - itens.length;
+        if (k < achadas.length) return _cartao(achadas[k], agora);
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            achadas.isEmpty
+                ? 'Nenhuma linha com "$busca"'
+                : 'Horários da Prefeitura em ${_data(_dados!.dataVersao)}',
+            textAlign: TextAlign.center,
+            style: Txt.legenda,
+          ),
+        );
+      },
     );
+  }
+
+  Widget _cartao(BusLine l, DateTime agora) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child:
+            CartaoLinha(linha: l, agora: agora, aoTocar: () => _abrirLinha(l)),
+      );
+
+  Widget _avisoVersao(ReleaseInfo v) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Cartao(
+          aoTocar: () => launchUrl(Uri.parse(v.apkUrl ?? v.htmlUrl),
+              mode: LaunchMode.externalApplication),
+          child: Row(children: [
+            const Icon(Icons.download, color: Cor.destaque),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Baixar a versão ${v.tag}', style: Txt.botao)),
+          ]),
+        ),
+      );
+
+  String _data(String iso) {
+    final p = iso.split('T').first.split('-');
+    return p.length == 3 ? '${p[2]}/${p[1]}/${p[0]}' : iso;
   }
 }
 
-class _LineCard extends StatelessWidget {
-  final BusLine line;
-  const _LineCard({required this.line});
+class _Secao extends StatelessWidget {
+  final String texto;
+  const _Secao(this.texto);
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 10),
+        child: Text(texto, style: Txt.secao),
+      );
+}
+
+class CartaoLinha extends StatelessWidget {
+  final BusLine linha;
+  final DateTime agora;
+  final VoidCallback aoTocar;
+  const CartaoLinha(
+      {super.key,
+      required this.linha,
+      required this.agora,
+      required this.aoTocar});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => LineDetailPage(line: line)),
+    final p = proximo(linha, 'ida', agora);
+    final apagado = p?.falta == null;
+    return Cartao(
+      aoTocar: aoTocar,
+      child: Row(children: [
+        Container(
+          constraints: const BoxConstraints(minWidth: 62, minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+              color: Cor.elevado, borderRadius: BorderRadius.circular(12)),
+          child: Text(linha.linha,
+              textAlign: TextAlign.center,
+              style: Txt.botao.copyWith(color: Cor.destaque)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Row(
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 64),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      line.linha,
-                      textAlign: TextAlign.center,
-                      style: t.titleSmall?.copyWith(
-                        color: cs.onPrimaryContainer,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      line.cidade.split(' ').first,
-                      style: t.labelSmall?.copyWith(
-                        color: cs.onPrimaryContainer.withOpacity(0.8),
-                        fontSize: 9,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      line.nome.isNotEmpty ? line.nome : line.titulo,
-                      style: t.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${line.cidade} - ${line.estado}',
-                      style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+              Text(linha.nome,
+                  style: Txt.botao,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(linha.pontoA,
+                  style: Txt.legenda,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        if (p == null)
+          const Text('Hoje não', style: Txt.legenda)
+        else
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(p.hora,
+                style:
+                    Txt.secao.copyWith(color: apagado ? Cor.apoio : Cor.texto)),
+            Text(p.quando,
+                style: Txt.legenda
+                    .copyWith(color: apagado ? Cor.apoio : Cor.destaque)),
+          ]),
+      ]),
     );
   }
 }

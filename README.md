@@ -1,35 +1,38 @@
-# Horários Ônibus (SP & CE)
+# Horários Ônibus
 
-Aplicativo mobile multiplataforma (Flutter / Android) para consulta rápida e offline de horários, itinerários e linhas de ônibus municipais e metropolitanos de São Paulo, Mogi das Cruzes, Fortaleza e cidades do Ceará (Caucaia, Juazeiro do Norte, Sobral e Maracanaú).
+Aplicativo Android (Flutter) com os horários de ônibus de **Mogi das Cruzes** e **São Carlos**, em São Paulo.
 
----
+| Cidade | Fonte | Sem internet |
+|---|---|---|
+| Mogi das Cruzes | Portal de mobilidade da Prefeitura, 83 linhas | Sim, os horários ficam no aparelho |
+| São Carlos | Portal oficial da concessionária SOU, aberto dentro do app | Não |
 
-## Recursos
+## O que o app faz
 
-- **Suporte Multi-Cidades:** Alternância rápida entre São Paulo (SPTrans), Mogi das Cruzes (SIM Mogi), Fortaleza (Etufor / Sindiônibus), Caucaia (Bora de Graça), Juazeiro do Norte (Cariri), Sobral (TranSol) e Maracanaú.
-- **100% Offline:** Os horários e trajetos ficam salvos localmente no dispositivo para consulta mesmo sem sinal de internet no ponto.
-- **Auto-Update e Notificação de Novas Versões:** O aplicativo verifica automaticamente novas versões no GitHub e permite atualização direta.
-- **Atualização OTA de Horários:** Sincronização automática dos dados de horários via GitHub API sem necessidade de reinstalar o aplicativo.
-- **Busca Instantânea:** Filtro por número de linha, nome, terminal, bairro ou sentido de ida e volta.
+- Mostra o próximo ônibus de cada linha e quantos minutos faltam.
+- Escolhe sozinho a tabela do dia (útil, sábado, domingo ou feriado) e trata a madrugada como parte do dia anterior.
+- Guarda as suas linhas no topo com um toque na estrela.
+- Informa por onde passa o ônibus quando o trajeto muda de um horário para outro.
+- Atualiza os horários sozinho a partir deste repositório.
 
----
+## Instalação
 
-## Instalação e Download
+Baixe o APK em [Releases](https://github.com/caducosilva/horarios-onibus/releases/latest). A versão 2.0.0 instala como um aplicativo novo; a 1.x pode ser removida.
 
-Baixe o APK oficial na aba [Releases](https://github.com/caducosilva/horarios-onibus/releases).
+## Pastas
 
----
-
-## Estrutura do Projeto
-
-| Pasta | Descrição |
+| Pasta | Conteúdo |
 |---|---|
-| `app/` | Código fonte do aplicativo em Flutter / Dart |
-| `app/assets/` | Base de dados offline em JSON (`schedules.json`) |
-| `tools/` | Scripts de automação e consolidação de dados |
+| `app/` | Código do aplicativo |
+| `app/assets/schedules.json` | Horários de Mogi das Cruzes |
+| `tools/scrape.py` | Atualiza o `schedules.json` a partir do site da Prefeitura |
 
----
+## Atualizar os horários
 
-## Licença
+```bash
+python tools/scrape.py
+```
 
-MIT License — Desenvolvido para utilidade pública e mobilidade urbana.
+Depois do commit na `main`, os aplicativos instalados recebem os horários novos na próxima abertura.
+
+Licença MIT.

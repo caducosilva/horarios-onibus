@@ -1,7 +1,7 @@
 name: horarios_onibus
-description: "Horários de ônibus de São Paulo, Mogi das Cruzes, Fortaleza e cidades do Ceará."
+description: "Horários de ônibus de Mogi das Cruzes e São Carlos."
 publish_to: 'none'
-version: 1.1.0+3
+version: 2.0.0+4
 
 environment:
   sdk: ^3.12.2
@@ -9,13 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   http: ^1.2.2
   shared_preferences: ^2.3.2
   package_info_plus: ^8.0.2
   url_launcher: ^6.3.0
-  intl: ^0.19.0
   qr_flutter: ^4.1.0
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -27,10 +26,20 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/icon.png"
-  adaptive_icon_background: "#4F46E5"
+  adaptive_icon_background: "#121014"
   adaptive_icon_foreground: "assets/icon_foreground.png"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/schedules.json
+  fonts:
+    - family: Titulo
+      fonts:
+        - asset: assets/fontes/titulo.ttf
+    - family: Texto
+      fonts:
+        - asset: assets/fontes/texto.ttf
+    - family: TextoForte
+      fonts:
+        - asset: assets/fontes/texto_forte.ttf

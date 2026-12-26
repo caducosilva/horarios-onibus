@@ -28,14 +28,43 @@ class ScheduleRepository {
     final cached = prefs.getString(_cacheKey);
     if (cached != null && cached.isNotEmpty) {
       try {
-        return SchedulesData.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+        final salvo =
+            SchedulesData.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+        final embarcado = await _embarcado();
+        // App atualizado com horários mais novos que os baixados antes.
+        return _isNewer(embarcado.dataVersao, salvo.dataVersao)
+            ? embarcado
+            : salvo;
       } catch (_) {
         // cache corrompido — cai para o asset
       }
     }
+    return _embarcado();
+  }
+
+  Future<SchedulesData> _embarcado() async {
     final bundled = await rootBundle.loadString('assets/schedules.json');
     return SchedulesData.fromJson(jsonDecode(bundled) as Map<String, dynamic>);
   }
+
+  static const _favoritasKey = 'linhas_favoritas';
+  static const _cidadeKey = 'cidade_aberta';
+
+  Future<Set<String>> favoritas() async =>
+      (await SharedPreferences.getInstance())
+          .getStringList(_favoritasKey)
+          ?.toSet() ??
+      {};
+
+  Future<void> salvarFavoritas(Set<String> f) async =>
+      (await SharedPreferences.getInstance())
+          .setStringList(_favoritasKey, f.toList());
+
+  Future<String?> cidade() async =>
+      (await SharedPreferences.getInstance()).getString(_cidadeKey);
+
+  Future<void> salvarCidade(String c) async =>
+      (await SharedPreferences.getInstance()).setString(_cidadeKey, c);
 
   /// Versão dos horários atualmente em uso (cache ou asset).
   Future<String> currentVersion() async {
