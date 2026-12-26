@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'config.dart';
 import 'tema.dart';
@@ -23,7 +24,7 @@ class _SaoCarlosState extends State<SaoCarlos> {
     super.initState();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Cor.fundo)
+      ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) {
           if (mounted) setState(() => _carregando = false);
@@ -70,11 +71,16 @@ class _SaoCarlosState extends State<SaoCarlos> {
       );
     }
     return Stack(children: [
-      WebViewWidget(
-        controller: _web,
-        gestureRecognizers: {
-          Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())
-        },
+      // Composição híbrida: no modo padrão a imagem do portal pode congelar.
+      WebViewWidget.fromPlatformCreationParams(
+        params: AndroidWebViewWidgetCreationParams(
+          controller: _web.platform,
+          displayWithHybridComposition: true,
+          gestureRecognizers: {
+            Factory<OneSequenceGestureRecognizer>(
+                () => EagerGestureRecognizer())
+          },
+        ),
       ),
       if (_carregando)
         const Center(child: CircularProgressIndicator(color: Cor.destaque)),
