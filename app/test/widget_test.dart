@@ -45,6 +45,9 @@ void main() {
     expect([madrugada.hora, madrugada.falta], ['00:40', 30]);
     final sabado = proximo(c002, 'ida', DateTime(2026, 12, 26, 22, 30))!;
     expect([sabado.hora, sabado.quando], ['04:30', 'amanhã']);
+    final antesDoPrimeiro = proximo(c002, 'ida', DateTime(2026, 12, 27, 2, 30))!;
+    expect([antesDoPrimeiro.hora, antesDoPrimeiro.quando, antesDoPrimeiro.dia],
+        ['04:30', 'em 2 h', 'domingo']);
   });
 
   test('todos os horários são válidos e estão em ordem', () {

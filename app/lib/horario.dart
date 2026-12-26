@@ -52,7 +52,10 @@ class Proximo {
 
   /// Minutos que faltam; nulo quando o próximo é só no dia seguinte.
   final int? falta;
-  const Proximo(this.hora, this.indice, this.falta);
+
+  /// Tabela em que a saída está: 'util', 'sabado' ou 'domingo'.
+  final String dia;
+  const Proximo(this.hora, this.indice, this.falta, this.dia);
 
   String get quando {
     final f = falta;
@@ -70,14 +73,18 @@ Proximo? proximo(BusLine l, String sentido, DateTime agora) {
   final dia = diaDeOperacao(agora);
   final min =
       (agora.hour < 3 ? agora.hour + 24 : agora.hour) * 60 + agora.minute;
-  final hoje = l.horarios[tipoDoDia(dia)]?[sentido] ?? const <String>[];
+  final tipo = tipoDoDia(dia);
+  final hoje = l.horarios[tipo]?[sentido] ?? const <String>[];
   for (var i = 0; i < hoje.length; i++) {
     final m = minutosOperacao(hoje[i]);
-    if (m >= min) return Proximo(hoje[i], i, m - min);
+    if (m >= min) return Proximo(hoje[i], i, m - min, tipo);
   }
-  final amanha =
-      l.horarios[tipoDoDia(DateTime(dia.year, dia.month, dia.day + 1))]
-              ?[sentido] ??
-          const <String>[];
-  return amanha.isEmpty ? null : Proximo(amanha.first, -1, null);
+  final seguinte = tipoDoDia(DateTime(dia.year, dia.month, dia.day + 1));
+  final amanha = l.horarios[seguinte]?[sentido] ?? const <String>[];
+  if (amanha.isEmpty) return null;
+  // De madrugada a primeira saída já é a desta manhã, não a de "amanhã".
+  return agora.hour < 3
+      ? Proximo(amanha.first, 0, minutosOperacao(amanha.first) + 1440 - min,
+          seguinte)
+      : Proximo(amanha.first, -1, null, tipo);
 }

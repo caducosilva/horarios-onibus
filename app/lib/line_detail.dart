@@ -30,7 +30,9 @@ class _TelaLinhaState extends State<TelaLinha> {
   void initState() {
     super.initState();
     final dias = widget.linha.horarios.keys;
-    final hoje = tipoDoDia(diaDeOperacao(DateTime.now()));
+    final agora = DateTime.now();
+    final hoje = proximo(widget.linha, _sentido, agora)?.dia ??
+        tipoDoDia(diaDeOperacao(agora));
     _dia = dias.contains(hoje) ? hoje : dias.first;
     _relogio = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
@@ -47,9 +49,9 @@ class _TelaLinhaState extends State<TelaLinha> {
   Widget build(BuildContext context) {
     final l = widget.linha;
     final agora = DateTime.now();
-    final hoje = tipoDoDia(diaDeOperacao(agora));
     final horas = l.horarios[_dia]?[_sentido] ?? const <String>[];
     final p = proximo(l, _sentido, agora);
+    final hoje = p?.dia ?? tipoDoDia(diaDeOperacao(agora));
     final marcado = _dia == hoje && p?.falta != null ? p!.indice : -1;
     final acabou = _dia == hoje && p?.falta == null;
     final temVolta =
