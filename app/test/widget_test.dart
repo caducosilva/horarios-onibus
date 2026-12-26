@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horarios_onibus/horario.dart';
 import 'package:horarios_onibus/main.dart';
@@ -12,7 +13,20 @@ SchedulesData dados() => SchedulesData.fromJson(
     jsonDecode(File('assets/schedules.json').readAsStringSync())
         as Map<String, dynamic>);
 
+Future<void> fontes() async {
+  for (final e in {
+    'Titulo': 'titulo',
+    'Texto': 'texto',
+    'TextoForte': 'texto_forte'
+  }.entries) {
+    final bytes = File('assets/fontes/${e.value}.ttf').readAsBytesSync();
+    await (FontLoader(e.key)..addFont(Future.value(ByteData.sublistView(bytes))))
+        .load();
+  }
+}
+
 void main() {
+  setUpAll(fontes);
   final d = dados();
   final c002 = d.linhas.firstWhere((l) => l.linha == 'C002A');
 
