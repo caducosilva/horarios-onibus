@@ -78,6 +78,22 @@ def parse_pagina(html):
     return info, horarios, variantes, legenda
 
 
+def minutos(hora):
+    """Minutos do dia de operacao: ate as 2h59 ainda conta como o dia anterior."""
+    h, m = map(int, hora.split(":"))
+    return (h + 24 if h < 3 else h) * 60 + m
+
+
+def ordenar(horarios, variantes):
+    """O site publica alguns horarios fora de ordem ou repetidos."""
+    for dia, sentidos in horarios.items():
+        for sentido, horas in sentidos.items():
+            pares = dict.fromkeys(zip(horas, variantes[dia][sentido]))
+            pares = sorted(pares, key=lambda p: minutos(p[0]))
+            sentidos[sentido] = [h for h, _ in pares]
+            variantes[dia][sentido] = [v for _, v in pares]
+
+
 def main():
     linhas = listar_linhas()
     print(f"{len(linhas)} linhas encontradas", file=sys.stderr)
@@ -89,6 +105,7 @@ def main():
             info, horarios, variantes, legenda = parse_pagina(html)
             if not any(v for d in horarios.values() for v in d.values()):
                 raise ValueError("pagina sem horarios")
+            ordenar(horarios, variantes)
             result.append({
                 "cidade": "Mogi das Cruzes",
                 "estado": "SP",
