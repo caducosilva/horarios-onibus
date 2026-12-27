@@ -9,7 +9,6 @@ import 'donation.dart';
 import 'horario.dart';
 import 'line_detail.dart';
 import 'models.dart';
-import 'sao_carlos.dart';
 import 'schedule_repository.dart';
 import 'tema.dart';
 import 'update_service.dart';
@@ -26,16 +25,17 @@ class HorariosOnibusApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: AppConfig.appName,
-        debugShowCheckedModeBanner: false,
-        theme: tema(),
-        home: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light.copyWith(
-              statusBarColor: Colors.transparent,
-              systemNavigationBarColor: Cor.fundo),
-          child: Inicio(dados: dados),
-        ),
-      );
+    title: AppConfig.appName,
+    debugShowCheckedModeBanner: false,
+    theme: tema(),
+    home: AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Cor.fundo,
+      ),
+      child: Inicio(dados: dados),
+    ),
+  );
 }
 
 class Inicio extends StatefulWidget {
@@ -138,37 +138,40 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 4, 0),
-              child: Row(children: [
-                const Expanded(child: Text('Ônibus', style: Txt.titulo)),
-                IconButton(
-                  tooltip: 'Apoiar com Pix',
-                  icon: const Icon(Icons.favorite_border, color: Cor.apoio),
-                  onPressed: () => showDonationSheet(context),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  const Expanded(child: Text('Ônibus', style: Txt.titulo)),
+                  IconButton(
+                    tooltip: 'Apoiar com Pix',
+                    icon: const Icon(Icons.favorite_border, color: Cor.apoio),
+                    onPressed: () => showDonationSheet(context),
+                  ),
+                ],
+              ),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                for (final c in const [mogi, saoCarlos]) ...[
-                  Opcao(
+              child: Row(
+                children: [
+                  for (final c in const [mogi, saoCarlos]) ...[
+                    Opcao(
                       texto: c,
                       ativa: c == _cidade,
-                      aoTocar: () => _trocarCidade(c)),
-                  const SizedBox(width: 8),
+                      aoTocar: () => _trocarCidade(c),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                 ],
-              ]),
+              ),
             ),
             const SizedBox(height: 6),
             Expanded(
-              child: _cidade == saoCarlos
-                  ? const SaoCarlos()
-                  : _dados == null
-                      ? const Center(
-                          child:
-                              CircularProgressIndicator(color: Cor.destaque))
-                      : _lista(),
+              child: _dados == null
+                  ? const Center(
+                      child: CircularProgressIndicator(color: Cor.destaque),
+                    )
+                  : _lista(),
             ),
           ],
         ),
@@ -179,9 +182,14 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
   Widget _lista() {
     final agora = DateTime.now();
     final busca = _busca.text.trim();
-    final achadas = _dados!.linhas
-        .where((l) => l.cidade == mogi && l.combina(busca))
-        .toList();
+    final daCidade = _dados!.linhas.where(
+      (l) => l.cidade == _cidade && l.combina(busca),
+    );
+    // Primeiro as que têm a busca no nome; depois as que só passam por lá.
+    final achadas = [
+      ...daCidade.where((l) => l.combinaNome(busca)),
+      ...daCidade.where((l) => !l.combinaNome(busca)),
+    ];
     final minhas = busca.isEmpty
         ? achadas.where((l) => _favoritas.contains(l.chave)).toList()
         : const <BusLine>[];
@@ -193,7 +201,7 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
         textInputAction: TextInputAction.search,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          hintText: 'Linha ou bairro',
+          hintText: 'Linha, bairro ou rua',
           hintStyle: Txt.corpo.copyWith(color: Cor.apoio),
           filled: true,
           fillColor: Cor.superficie,
@@ -203,11 +211,13 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
               : IconButton(
                   tooltip: 'Limpar busca',
                   icon: const Icon(Icons.close, color: Cor.apoio),
-                  onPressed: () => setState(_busca.clear)),
+                  onPressed: () => setState(_busca.clear),
+                ),
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(25),
-              borderSide: BorderSide.none),
+            borderRadius: BorderRadius.circular(25),
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
       if (_versaoNova != null) _avisoVersao(_versaoNova!),
@@ -220,7 +230,11 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
     ];
     return ListView.builder(
       padding: EdgeInsets.fromLTRB(
-          16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        16,
+        0,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: itens.length + achadas.length + 1,
       itemBuilder: (_, i) {
@@ -232,7 +246,8 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
           child: Text(
             achadas.isEmpty
                 ? 'Nenhuma linha com "$busca"'
-                : 'Horários da Prefeitura em ${_data(_dados!.dataVersao)}',
+                : 'Horários da ${_cidade == mogi ? 'Prefeitura' : 'SOU'} em '
+                      '${_data(_dados!.atualizado[_cidade] ?? _dados!.dataVersao)}',
             textAlign: TextAlign.center,
             style: Txt.legenda,
           ),
@@ -242,23 +257,26 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
   }
 
   Widget _cartao(BusLine l, DateTime agora) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child:
-            CartaoLinha(linha: l, agora: agora, aoTocar: () => _abrirLinha(l)),
-      );
+    padding: const EdgeInsets.only(bottom: 10),
+    child: CartaoLinha(linha: l, agora: agora, aoTocar: () => _abrirLinha(l)),
+  );
 
   Widget _avisoVersao(ReleaseInfo v) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Cartao(
-          aoTocar: () => launchUrl(Uri.parse(v.apkUrl ?? v.htmlUrl),
-              mode: LaunchMode.externalApplication),
-          child: Row(children: [
-            const Icon(Icons.download, color: Cor.destaque),
-            const SizedBox(width: 12),
-            Expanded(child: Text('Baixar a versão ${v.tag}', style: Txt.botao)),
-          ]),
-        ),
-      );
+    padding: const EdgeInsets.only(top: 12),
+    child: Cartao(
+      aoTocar: () => launchUrl(
+        Uri.parse(v.apkUrl ?? v.htmlUrl),
+        mode: LaunchMode.externalApplication,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.download, color: Cor.destaque),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Baixar a versão ${v.tag}', style: Txt.botao)),
+        ],
+      ),
+    ),
+  );
 
   String _data(String iso) {
     final p = iso.split('T').first.split('-');
@@ -271,67 +289,88 @@ class _Secao extends StatelessWidget {
   const _Secao(this.texto);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 10),
-        child: Text(texto, style: Txt.secao),
-      );
+    padding: const EdgeInsets.only(top: 18, bottom: 10),
+    child: Text(texto, style: Txt.secao),
+  );
 }
 
 class CartaoLinha extends StatelessWidget {
   final BusLine linha;
   final DateTime agora;
   final VoidCallback aoTocar;
-  const CartaoLinha(
-      {super.key,
-      required this.linha,
-      required this.agora,
-      required this.aoTocar});
+  const CartaoLinha({
+    super.key,
+    required this.linha,
+    required this.agora,
+    required this.aoTocar,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = proximo(linha, 'ida', agora);
     final apagado = p?.falta == null;
+    final saida = apagado ? linha.pontoA : linha.saida(p!.dia, 'ida', p.indice);
     return Cartao(
       aoTocar: aoTocar,
-      child: Row(children: [
-        Container(
-          constraints: const BoxConstraints(minWidth: 62, minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          decoration: BoxDecoration(
-              color: Cor.elevado, borderRadius: BorderRadius.circular(12)),
-          child: Text(linha.linha,
+      child: Row(
+        children: [
+          Container(
+            constraints: const BoxConstraints(minWidth: 62, minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              color: Cor.elevado,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              linha.linha,
               textAlign: TextAlign.center,
-              style: Txt.botao.copyWith(color: Cor.destaque)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(linha.nome,
+              style: Txt.botao.copyWith(color: Cor.destaque),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  linha.nome,
                   style: Txt.botao,
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 2),
-              Text(linha.pontoA,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  saida,
                   style: Txt.legenda,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ],
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        if (p == null)
-          const Text('Hoje não', style: Txt.legenda)
-        else
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(p.hora,
-                style:
-                    Txt.secao.copyWith(color: apagado ? Cor.apoio : Cor.texto)),
-            Text(p.quando,
-                style: Txt.legenda
-                    .copyWith(color: apagado ? Cor.apoio : Cor.destaque)),
-          ]),
-      ]),
+          const SizedBox(width: 8),
+          if (p == null)
+            const Text('Hoje não', style: Txt.legenda)
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  p.hora,
+                  style: Txt.secao.copyWith(
+                    color: apagado ? Cor.apoio : Cor.texto,
+                  ),
+                ),
+                Text(
+                  p.quando,
+                  style: Txt.legenda.copyWith(
+                    color: apagado ? Cor.apoio : Cor.destaque,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

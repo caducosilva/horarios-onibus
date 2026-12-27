@@ -20,7 +20,4 @@ class AppConfig {
 
   static const String fonteOficial =
       'https://mobilidadeservicos.mogidascruzes.sp.gov.br/site/transportes';
-
-  /// Horários de São Carlos: portal oficial da concessionária SOU.
-  static const String saoCarlosUrl = 'https://bus2.info/2you/#/41r5p';
 }

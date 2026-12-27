@@ -1,10 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Raspa todos os horarios de onibus do site da Prefeitura de Mogi das Cruzes.
-Gera schedules.json com a versao (data de geracao) e os horarios de cada linha,
-EXCLUINDO os itinerarios (logradouros)."""
+"""Atualiza app/assets/schedules.json com os horarios e trajetos das duas cidades:
+Mogi das Cruzes (portal da Prefeitura) e Sao Carlos (portal da SOU).
+
+  python tools/scrape.py            as duas cidades
+  python tools/scrape.py mogi       so uma (ou: saocarlos)
+
+Cidade que falhar mantem os horarios que ja estavam no arquivo."""
 import html as html_lib
+import collections
 import json, re, sys, time, urllib.request, datetime, os
+
+import sao_carlos
 
 BASE = "https://mobilidadeservicos.mogidascruzes.sp.gov.br"
 UA = {"User-Agent": "Mozilla/5.0 (mogi-onibus scraper)"}
@@ -78,6 +85,22 @@ def parse_pagina(html):
     return info, horarios, variantes, legenda
 
 
+def parse_trajetos(html, legenda):
+    """Ruas por onde cada trajeto passa: {sentido: {codigo: {"via", "ruas"}}}."""
+    trajetos = {}
+    codigos = {v.lower(): k for k, v in legenda.items()}
+    for art in re.findall(r'<article class="line-itinerary-row">(.*?)</article>', html, re.S):
+        nome = clean(re.search(r"<h3>(.*?)</h3>", art, re.S).group(1)).rsplit(" — ", 1)[0].strip()
+        sentido = "volta" if "Volta" in re.search(r"Sentido:(.*?)<", art, re.S).group(1) else "ida"
+        regular = nome.lower() == "regular"
+        codigo = codigos.get(nome.lower(), "" if regular else None)
+        ruas = list(dict.fromkeys(clean(x) for x in re.findall(r'<span class="k-tag">(.*?)</span>', art, re.S)))
+        if codigo is None or not ruas:
+            continue
+        trajetos.setdefault(sentido, {})[codigo] = {"via": "" if regular else nome, "ruas": ruas}
+    return trajetos
+
+
 def minutos(hora):
     """Minutos do dia de operacao: ate as 2h59 ainda conta como o dia anterior."""
     h, m = map(int, hora.split(":"))
@@ -94,10 +117,10 @@ def ordenar(horarios, variantes):
             variantes[dia][sentido] = [v for _, v in pares]
 
 
-def main():
+def coletar_mogi():
     linhas = listar_linhas()
     print(f"{len(linhas)} linhas encontradas", file=sys.stderr)
-    result, falhas = [], []
+    result = []
     for i, ln in enumerate(linhas, 1):
         code = ln["linha"]
         try:
@@ -121,32 +144,67 @@ def main():
                 "horarios": horarios,
                 "variantes": variantes,
                 "legenda": legenda,
+                "trajetos": parse_trajetos(html, legenda),
             })
             print(f"[{i}/{len(linhas)}] {code} OK "
                   f"({sum(len(v) for d in horarios.values() for v in d.values())} horarios)",
                   file=sys.stderr)
         except Exception as e:
-            falhas.append(code)
             print(f"[{i}/{len(linhas)}] {code} FALHA: {e}", file=sys.stderr)
         time.sleep(0.3)
-
     # nunca trocar a base boa por uma coleta incompleta (site fora do ar ou layout novo)
     if len(result) < 0.9 * len(linhas) or len(linhas) < 50:
-        sys.exit(f"Coleta incompleta: {len(result)} de {len(linhas)} linhas. Nada foi gravado.")
+        raise ValueError(f"coleta incompleta: {len(result)} de {len(linhas)} linhas")
+    return result
 
-    today = datetime.date.today().isoformat()
+
+CIDADES = {
+    "mogi": ("Mogi das Cruzes", BASE + "/site/transportes", coletar_mogi),
+    "saocarlos": ("São Carlos", "https://soutransportes.com.br/sao-carlos/linhas-e-horarios/",
+                  lambda: sao_carlos.coletar(ordenar)),
+}
+
+
+def main():
+    pedidas = sys.argv[1:] or list(CIDADES)
+    with open(OUT, encoding="utf-8") as f:
+        atual = json.load(f)
+    linhas = collections.defaultdict(list)
+    for l in atual["linhas"]:
+        linhas[l["cidade"]].append(l)
+    datas = atual.get("atualizado", {"Mogi das Cruzes": atual["data_versao"]})
+    hoje = datetime.date.today().isoformat()
+    falhas = []
+    for chave in pedidas:
+        cidade, _, coletar = CIDADES[chave]
+        try:
+            novas = coletar()
+            if len(novas) < 0.8 * len(linhas[cidade]):
+                raise ValueError(f"vieram {len(novas)} linhas e havia {len(linhas[cidade])}")
+            linhas[cidade], datas[cidade] = novas, hoje
+        except Exception as e:
+            falhas.append(cidade)
+            print(f"{cidade}: {e}. Os horarios anteriores foram mantidos.", file=sys.stderr)
+    if len(falhas) == len(pedidas):
+        sys.exit("Nada foi gravado.")
+
+    todas = [l for cidade, _, _ in CIDADES.values() for l in linhas[cidade]]
     payload = {
-        "data_versao": today,
+        "data_versao": max(datas.values()),
         "gerado_em": datetime.datetime.now().isoformat(timespec="seconds"),
         "fonte": BASE + "/site/transportes",
-        "total_linhas": len(result),
-        "cidades": ["Mogi das Cruzes"],
-        "linhas": result,
+        "fontes": {c: url for c, url, _ in CIDADES.values()},
+        "atualizado": datas,
+        "total_linhas": len(todas),
+        "cidades": [c for c, _, _ in CIDADES.values() if linhas[c]],
+        "linhas": todas,
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=1)
-    print(f"OK -> {OUT} ({len(result)} linhas)", file=sys.stderr)
+    with open(OUT + ".novo", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(OUT + ".novo", OUT)
+    print(f"OK -> {OUT}: " + ", ".join(f"{c} {len(linhas[c])} linhas" for c in payload["cidades"]), file=sys.stderr)
+    if falhas:
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -65,6 +65,47 @@ void main() {
     expect(c002.combina('sabauna'), isFalse);
   });
 
+  test('São Carlos: todas as linhas têm caminho para cada horário', () {
+    final sc = d.linhas.where((l) => l.cidade == saoCarlos).toList();
+    expect(sc.length, greaterThanOrEqualTo(30));
+    for (final l in sc) {
+      l.horarios.forEach((dia, sentidos) => sentidos.forEach((s, h) {
+            for (var i = 0; i < h.length; i++) {
+              final t = l.trajeto(dia, s, i);
+              expect(t, isNotNull, reason: '${l.linha} $dia $s ${h[i]}');
+              expect(t!.sai.isNotEmpty && t.vai.isNotEmpty && t.ruas.isNotEmpty,
+                  isTrue, reason: '${l.linha} $dia $s ${h[i]}');
+            }
+          }));
+    }
+  });
+
+  test('São Carlos: horário que sai do meio do caminho diz de onde sai', () {
+    final l = d.linhas.firstWhere((l) => l.linha == '40');
+    final h = l.horarios['util']!['ida']!;
+    expect(l.saida('util', 'ida', h.indexOf('05:50')), 'Santa Felícia');
+    expect(l.saida('util', 'ida', h.indexOf('14:10')), 'Estação Norte');
+    expect(l.letra('util', 'ida', h.indexOf('05:50')), '');
+    expect(l.letra('util', 'ida', h.indexOf('14:10')), isNotEmpty);
+  });
+
+  test('Natal e Ano-Novo usam a tabela própria quando ela existe', () {
+    final l = d.linhas.firstWhere((l) => l.linha == '40');
+    expect(tabelaDoDia(l, DateTime(2027, 1, 1)), 'feriado');
+    expect(tabelaDoDia(l, DateTime(2027, 1, 3)), 'domingo');
+    expect(tabelaDoDia(c002, DateTime(2027, 1, 1)), 'domingo');
+  });
+
+  test('busca por bairro e rua, com Aracy ou Araci', () {
+    List<String> acha(String b) => [
+          for (final l in d.linhas)
+            if (l.cidade == saoCarlos && l.combina(b)) l.linha
+        ];
+    expect(acha('cidade araci'), containsAll(['41', 'EX68']));
+    expect(acha('antenor garcia'), containsAll(['27', '40', '50']));
+    expect(acha('luiz ollay'), isNotEmpty);
+  });
+
   for (final escala in [1.0, 1.6]) {
     testWidgets('telas sem estouro com fonte x$escala', (t) async {
       SharedPreferences.setMockInitialValues({});
@@ -88,6 +129,21 @@ void main() {
       await t.tap(find.text('Inverter'));
       await t.pump();
       expect(find.text('Saindo de Quatinga'), findsOneWidget);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Voltar'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '');
+      await t.tap(find.text(saoCarlos));
+      await t.pump();
+      await t.enterText(find.byType(TextField), 'antenor garcia x santa');
+      await t.pump();
+      await t.tap(find.text('Antenor Garcia x Santa Felícia').first);
+      await t.pumpAndSettle();
+      expect(find.text('Linha 40'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Por onde passa'), 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Ruas, na ordem'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
   }
